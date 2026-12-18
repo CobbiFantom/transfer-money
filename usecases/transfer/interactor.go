@@ -69,7 +69,7 @@ func (uc *Interactor) Execute(ctx context.Context, req *Request) (*contracts.Pla
 	sourceMut := uc.repo.UpdateMut(source)
 	destMut := uc.repo.UpdateMut(dest)
 
-	// 5. Return plan (do NOT apply)
+	// 5. Return plan (NOT applying)
 	plan := contracts.NewPlan()
 	plan.Add(sourceMut)
 	plan.Add(destMut)

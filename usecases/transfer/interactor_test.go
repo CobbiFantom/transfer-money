@@ -3,6 +3,7 @@ package transfer
 import (
 	"context"
 	"errors"
+	"math"
 	"reflect"
 	"testing"
 
@@ -24,6 +25,7 @@ func TestInteractor_Execute(t *testing.T) {
 		req           *Request
 		sourceStatus  domain.AccountStatus
 		destStatus    domain.AccountStatus
+		destNearLimit bool
 		cancelContext bool
 		wantErr       error
 		wantMutations []*contracts.Mutation
@@ -35,6 +37,29 @@ func TestInteractor_Execute(t *testing.T) {
 				{Table: "accounts", ID: "A", Updates: map[string]interface{}{domain.FieldBalance: initialSourceBalance - transferAmount}},
 				{Table: "accounts", ID: "B", Updates: map[string]interface{}{domain.FieldBalance: initialDestBalance + transferAmount}},
 			},
+		},
+		{
+			name: "transfer entire source balance",
+			req:  &Request{FromAccountID: "A", ToAccountID: "B", Amount: initialSourceBalance},
+			wantMutations: []*contracts.Mutation{
+				{Table: "accounts", ID: "A", Updates: map[string]interface{}{domain.FieldBalance: int64(0)}},
+				{Table: "accounts", ID: "B", Updates: map[string]interface{}{domain.FieldBalance: initialDestBalance + initialSourceBalance}},
+			},
+		},
+		{
+			name:          "destination reaches maximum balance",
+			req:           &Request{FromAccountID: "A", ToAccountID: "B", Amount: transferAmount},
+			destNearLimit: true,
+			wantMutations: []*contracts.Mutation{
+				{Table: "accounts", ID: "A", Updates: map[string]interface{}{domain.FieldBalance: initialSourceBalance - transferAmount}},
+				{Table: "accounts", ID: "B", Updates: map[string]interface{}{domain.FieldBalance: int64(math.MaxInt64)}},
+			},
+		},
+		{
+			name:          "destination balance overflow",
+			req:           &Request{FromAccountID: "A", ToAccountID: "B", Amount: transferAmount + 1},
+			destNearLimit: true,
+			wantErr:       domain.ErrBalanceOverflow,
 		},
 		{
 			name:    "nil request",
@@ -76,6 +101,11 @@ func TestInteractor_Execute(t *testing.T) {
 			wantErr: domain.ErrAccountNotFound,
 		},
 		{
+			name:    "nil account in repository",
+			req:     &Request{FromAccountID: "A", ToAccountID: "nil", Amount: smallTransferAmount},
+			wantErr: domain.ErrAccountNotFound,
+		},
+		{
 			name:    "destination not found",
 			req:     &Request{FromAccountID: "A", ToAccountID: "missing", Amount: smallTransferAmount},
 			wantErr: domain.ErrAccountNotFound,
@@ -113,10 +143,15 @@ func TestInteractor_Execute(t *testing.T) {
 
 			// Each case gets fresh accounts and a real in-memory repository.
 			source := domain.NewAccount("A", initialSourceBalance, sourceStatus)
-			dest := domain.NewAccount("B", initialDestBalance, destStatus)
+			destBalance := initialDestBalance
+			if tt.destNearLimit {
+				destBalance = math.MaxInt64 - transferAmount
+			}
+			dest := domain.NewAccount("B", destBalance, destStatus)
 			repository := repo.NewAccountRepo(map[domain.AccountID]*domain.Account{
 				source.ID(): source,
 				dest.ID():   dest,
+				"nil":       nil,
 			})
 			interactor := NewInteractor(repository)
 
@@ -131,6 +166,7 @@ func TestInteractor_Execute(t *testing.T) {
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("error = %v, want %v", err, tt.wantErr)
 			}
+			// The usecase must return the original error.
 			if err != tt.wantErr {
 				t.Fatalf("expected original error %v, got %v", tt.wantErr, err)
 			}
@@ -139,8 +175,8 @@ func TestInteractor_Execute(t *testing.T) {
 			if source.Balance() != initialSourceBalance {
 				t.Errorf("stored source balance = %d, want %d", source.Balance(), initialSourceBalance)
 			}
-			if dest.Balance() != initialDestBalance {
-				t.Errorf("stored destination balance = %d, want %d", dest.Balance(), initialDestBalance)
+			if dest.Balance() != destBalance {
+				t.Errorf("stored destination balance = %d, want %d", dest.Balance(), destBalance)
 			}
 			if fields := source.Changes.DirtyFields(); len(fields) != 0 {
 				t.Errorf("stored source dirty fields = %v, want none", fields)

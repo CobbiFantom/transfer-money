@@ -16,15 +16,16 @@ type AccountRepo struct {
 var _ contracts.AccountRepository = (*AccountRepo)(nil)
 
 // NewAccountRepo creates a repository with the given accounts.
-func NewAccountRepo(account map[domain.AccountID]*domain.Account) *AccountRepo {
-	return &AccountRepo{accounts: account}
+// Callers must not change the supplied map or its accounts while the repository uses them.
+func NewAccountRepo(accounts map[domain.AccountID]*domain.Account) *AccountRepo {
+	return &AccountRepo{accounts: accounts}
 }
 
 // UpdateMut prepares a mutation for known dirty fields.
-// It returns nil when there are no such fields.
+// Unknown fields are ignored. It returns nil when there are no known changes.
 func (r *AccountRepo) UpdateMut(account *domain.Account) *contracts.Mutation {
-	dirtyFields := account.Changes.DirtyFields() // Included dirty fields only
-	if len(dirtyFields) == 0 {                   // Return nil if nothing changed
+	dirtyFields := account.Changes.DirtyFields()
+	if len(dirtyFields) == 0 {
 		return nil
 	}
 	updates := make(map[string]interface{})
@@ -55,7 +56,7 @@ func (r *AccountRepo) Retrieve(ctx context.Context, id domain.AccountID) (*domai
 		return nil, err
 	}
 	acc, ok := r.accounts[id]
-	if !ok {
+	if !ok || acc == nil {
 		return nil, domain.ErrAccountNotFound
 	}
 	return domain.NewAccount(acc.ID(), acc.Balance(), acc.Status()), nil

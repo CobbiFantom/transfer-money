@@ -104,6 +104,7 @@ func (a *Account) Deposit(amount int64) error {
 }
 
 // NewAccount creates an account with a clean change tracker.
+// It expects a valid ID, a non-negative balance and a known status.
 func NewAccount(id AccountID, balance int64, status AccountStatus) *Account {
 	return &Account{
 		id:      id,
