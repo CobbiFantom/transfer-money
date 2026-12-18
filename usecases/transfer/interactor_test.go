@@ -1,4 +1,4 @@
-package usecases
+package transfer
 
 import (
 	"context"
@@ -14,7 +14,7 @@ import (
 func TestInteractor_Execute(t *testing.T) {
 	tests := []struct {
 		name          string
-		req           *TransferRequest
+		req           *Request
 		sourceStatus  domain.AccountStatus
 		destStatus    domain.AccountStatus
 		cancelContext bool
@@ -25,7 +25,7 @@ func TestInteractor_Execute(t *testing.T) {
 	}{
 		{
 			name:       "successful transfer",
-			req:        &TransferRequest{FromAccountID: "A", ToAccountID: "B", Amount: 3000},
+			req:        &Request{FromAccountID: "A", ToAccountID: "B", Amount: 3000},
 			wantSource: 7000,
 			wantDest:   8000,
 			wantMutations: []*contracts.Mutation{
@@ -41,63 +41,63 @@ func TestInteractor_Execute(t *testing.T) {
 		},
 		{
 			name:       "zero amount",
-			req:        &TransferRequest{FromAccountID: "A", ToAccountID: "B", Amount: 0},
+			req:        &Request{FromAccountID: "A", ToAccountID: "B", Amount: 0},
 			wantErr:    domain.ErrInvalidAmount,
 			wantSource: 10000,
 			wantDest:   5000,
 		},
 		{
 			name:       "negative amount",
-			req:        &TransferRequest{FromAccountID: "A", ToAccountID: "B", Amount: -100},
+			req:        &Request{FromAccountID: "A", ToAccountID: "B", Amount: -100},
 			wantErr:    domain.ErrInvalidAmount,
 			wantSource: 10000,
 			wantDest:   5000,
 		},
 		{
 			name:       "empty source ID",
-			req:        &TransferRequest{ToAccountID: "B", Amount: 100},
+			req:        &Request{ToAccountID: "B", Amount: 100},
 			wantErr:    ErrInvalidRequest,
 			wantSource: 10000,
 			wantDest:   5000,
 		},
 		{
 			name:       "empty destination ID",
-			req:        &TransferRequest{FromAccountID: "A", Amount: 100},
+			req:        &Request{FromAccountID: "A", Amount: 100},
 			wantErr:    ErrInvalidRequest,
 			wantSource: 10000,
 			wantDest:   5000,
 		},
 		{
 			name:       "same account",
-			req:        &TransferRequest{FromAccountID: "A", ToAccountID: "A", Amount: 100},
+			req:        &Request{FromAccountID: "A", ToAccountID: "A", Amount: 100},
 			wantErr:    ErrInvalidRequest,
 			wantSource: 10000,
 			wantDest:   5000,
 		},
 		{
 			name:       "insufficient funds",
-			req:        &TransferRequest{FromAccountID: "A", ToAccountID: "B", Amount: 10001},
+			req:        &Request{FromAccountID: "A", ToAccountID: "B", Amount: 10001},
 			wantErr:    domain.ErrInsufficientFunds,
 			wantSource: 10000,
 			wantDest:   5000,
 		},
 		{
 			name:       "source not found",
-			req:        &TransferRequest{FromAccountID: "missing", ToAccountID: "B", Amount: 100},
+			req:        &Request{FromAccountID: "missing", ToAccountID: "B", Amount: 100},
 			wantErr:    repo.ErrAccountNotFound,
 			wantSource: 10000,
 			wantDest:   5000,
 		},
 		{
 			name:       "destination not found",
-			req:        &TransferRequest{FromAccountID: "A", ToAccountID: "missing", Amount: 100},
+			req:        &Request{FromAccountID: "A", ToAccountID: "missing", Amount: 100},
 			wantErr:    repo.ErrAccountNotFound,
 			wantSource: 10000,
 			wantDest:   5000,
 		},
 		{
 			name:         "source frozen",
-			req:          &TransferRequest{FromAccountID: "A", ToAccountID: "B", Amount: 3000},
+			req:          &Request{FromAccountID: "A", ToAccountID: "B", Amount: 3000},
 			sourceStatus: domain.StatusFrozen,
 			wantErr:      domain.ErrAccountNotActive,
 			wantSource:   10000,
@@ -105,7 +105,7 @@ func TestInteractor_Execute(t *testing.T) {
 		},
 		{
 			name:       "destination frozen after withdrawal",
-			req:        &TransferRequest{FromAccountID: "A", ToAccountID: "B", Amount: 3000},
+			req:        &Request{FromAccountID: "A", ToAccountID: "B", Amount: 3000},
 			destStatus: domain.StatusFrozen,
 			wantErr:    domain.ErrAccountNotActive,
 			wantSource: 7000,
@@ -113,7 +113,7 @@ func TestInteractor_Execute(t *testing.T) {
 		},
 		{
 			name:          "canceled context",
-			req:           &TransferRequest{FromAccountID: "A", ToAccountID: "B", Amount: 3000},
+			req:           &Request{FromAccountID: "A", ToAccountID: "B", Amount: 3000},
 			cancelContext: true,
 			wantErr:       context.Canceled,
 			wantSource:    10000,

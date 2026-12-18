@@ -1,4 +1,4 @@
-package usecases
+package transfer
 
 import (
 	"context"
@@ -10,9 +10,11 @@ import (
 
 var (
 	ErrInvalidRequest = errors.New("invalid request")
+	ErrSameAccount    = errors.New("same account")
+	ErrEmptyAccount   = errors.New("empty account")
 )
 
-type TransferRequest struct {
+type Request struct {
 	FromAccountID domain.AccountID
 	ToAccountID   domain.AccountID
 	Amount        int64
@@ -26,7 +28,7 @@ func NewInteractor(repo contracts.AccountRepository) *Interactor {
 	return &Interactor{repo: repo}
 }
 
-func (uc *Interactor) Execute(ctx context.Context, req *TransferRequest) (*contracts.Plan, error) {
+func (uc *Interactor) Execute(ctx context.Context, req *Request) (*contracts.Plan, error) {
 	// 1. Validate request
 	switch {
 	case req == nil:
@@ -34,9 +36,9 @@ func (uc *Interactor) Execute(ctx context.Context, req *TransferRequest) (*contr
 	case req.Amount <= 0:
 		return nil, domain.ErrInvalidAmount
 	case req.FromAccountID == "" || req.ToAccountID == "":
-		return nil, ErrInvalidRequest
+		return nil, ErrEmptyAccount
 	case req.FromAccountID == req.ToAccountID:
-		return nil, ErrInvalidRequest
+		return nil, ErrSameAccount
 	}
 
 	// 2. Retrieve both accounts
