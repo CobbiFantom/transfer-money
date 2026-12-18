@@ -101,13 +101,13 @@ func (uc *Interactor) Execute(ctx context.Context, req *TransferRequest) error {
     mutation1 := &Mutation{
         Table:   "accounts",
         ID:      string(source.id),
-        Updates: map[string]interface{}{"balance": source.balance},
+        Updates: map[string]interface{}{FieldBalance: source.balance},
     }
 
     mutation2 := &Mutation{
         Table:   "accounts",
         ID:      string(dest.id),
-        Updates: map[string]interface{}{"balance": dest.balance},
+        Updates: map[string]interface{}{FieldBalance: dest.balance},
     }
 
     if err := uc.db.Apply(mutation1); err != nil {
@@ -139,8 +139,8 @@ Find at least 6 issues.
 func (r *AccountRepo) UpdateMut(account *Account) *Mutation {
     return &Mutation{
         Updates: map[string]interface{}{
-            "balance": account.Balance(),
-            "status":  account.Status(),  // Always include all fields
+            FieldBalance: account.Balance(),
+            FieldStatus:  account.Status(),  // Always include all fields
         },
     }
 }

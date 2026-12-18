@@ -60,12 +60,12 @@ func (uc *Interactor) Execute(ctx context.Context, req *Request) (*contracts.Pla
 	}
 
 	// 4. Get mutations FROM repository
-	mutation1 := uc.repo.UpdateMut(source)
-	mutation2 := uc.repo.UpdateMut(dest)
+	sourceMut := uc.repo.UpdateMut(source)
+	destMut := uc.repo.UpdateMut(dest)
 
 	// 5. Return plan (do NOT apply)
 	plan := contracts.NewPlan()
-	plan.Add(mutation1)
-	plan.Add(mutation2)
+	plan.Add(sourceMut)
+	plan.Add(destMut)
 	return plan, nil
 }

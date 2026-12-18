@@ -13,11 +13,17 @@ var (
 	ErrInsufficientFunds = errors.New("insufficient funds")
 	ErrAccountNotActive  = errors.New("account not active")
 	ErrBalanceOverflow   = errors.New("account balance overflow")
+	ErrAccountNotFound   = errors.New("account not found")
 )
 
 const (
 	StatusActive AccountStatus = "active"
 	StatusFrozen AccountStatus = "frozen"
+)
+
+const (
+	FieldBalance = "balance"
+	FieldStatus  = "status"
 )
 
 type ChangeTracker struct {
@@ -60,7 +66,7 @@ func (a *Account) Withdraw(amount int64) error {
 		return ErrInsufficientFunds
 	}
 	a.balance -= amount
-	a.Changes.MarkDirty("balance")
+	a.Changes.MarkDirty(FieldBalance)
 	return nil
 }
 
@@ -74,7 +80,7 @@ func (a *Account) Deposit(amount int64) error {
 		return ErrBalanceOverflow
 	}
 	a.balance += amount
-	a.Changes.MarkDirty("balance")
+	a.Changes.MarkDirty(FieldBalance)
 	return nil
 }
 

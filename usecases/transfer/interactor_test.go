@@ -12,6 +12,13 @@ import (
 )
 
 func TestInteractor_Execute(t *testing.T) {
+	const (
+		initialSourceBalance int64 = 10000
+		initialDestBalance   int64 = 5000
+		transferAmount       int64 = 3000
+		smallTransferAmount  int64 = 100
+	)
+
 	tests := []struct {
 		name          string
 		req           *Request
@@ -19,105 +26,77 @@ func TestInteractor_Execute(t *testing.T) {
 		destStatus    domain.AccountStatus
 		cancelContext bool
 		wantErr       error
-		wantSource    int64
-		wantDest      int64
 		wantMutations []*contracts.Mutation
 	}{
 		{
-			name:       "successful transfer",
-			req:        &Request{FromAccountID: "A", ToAccountID: "B", Amount: 3000},
-			wantSource: 7000,
-			wantDest:   8000,
+			name: "successful transfer",
+			req:  &Request{FromAccountID: "A", ToAccountID: "B", Amount: transferAmount},
 			wantMutations: []*contracts.Mutation{
-				{Table: "accounts", ID: "A", Updates: map[string]interface{}{"balance": int64(7000)}},
-				{Table: "accounts", ID: "B", Updates: map[string]interface{}{"balance": int64(8000)}},
+				{Table: "accounts", ID: "A", Updates: map[string]interface{}{domain.FieldBalance: initialSourceBalance - transferAmount}},
+				{Table: "accounts", ID: "B", Updates: map[string]interface{}{domain.FieldBalance: initialDestBalance + transferAmount}},
 			},
 		},
 		{
-			name:       "nil request",
-			wantErr:    ErrInvalidRequest,
-			wantSource: 10000,
-			wantDest:   5000,
+			name:    "nil request",
+			wantErr: ErrInvalidRequest,
 		},
 		{
-			name:       "zero amount",
-			req:        &Request{FromAccountID: "A", ToAccountID: "B", Amount: 0},
-			wantErr:    domain.ErrInvalidAmount,
-			wantSource: 10000,
-			wantDest:   5000,
+			name:    "zero amount",
+			req:     &Request{FromAccountID: "A", ToAccountID: "B", Amount: 0},
+			wantErr: domain.ErrInvalidAmount,
 		},
 		{
-			name:       "negative amount",
-			req:        &Request{FromAccountID: "A", ToAccountID: "B", Amount: -100},
-			wantErr:    domain.ErrInvalidAmount,
-			wantSource: 10000,
-			wantDest:   5000,
+			name:    "negative amount",
+			req:     &Request{FromAccountID: "A", ToAccountID: "B", Amount: -smallTransferAmount},
+			wantErr: domain.ErrInvalidAmount,
 		},
 		{
-			name:       "empty source ID",
-			req:        &Request{ToAccountID: "B", Amount: 100},
-			wantErr:    ErrInvalidRequest,
-			wantSource: 10000,
-			wantDest:   5000,
+			name:    "empty source ID",
+			req:     &Request{ToAccountID: "B", Amount: smallTransferAmount},
+			wantErr: ErrEmptyAccount,
 		},
 		{
-			name:       "empty destination ID",
-			req:        &Request{FromAccountID: "A", Amount: 100},
-			wantErr:    ErrInvalidRequest,
-			wantSource: 10000,
-			wantDest:   5000,
+			name:    "empty destination ID",
+			req:     &Request{FromAccountID: "A", Amount: smallTransferAmount},
+			wantErr: ErrEmptyAccount,
 		},
 		{
-			name:       "same account",
-			req:        &Request{FromAccountID: "A", ToAccountID: "A", Amount: 100},
-			wantErr:    ErrInvalidRequest,
-			wantSource: 10000,
-			wantDest:   5000,
+			name:    "same account",
+			req:     &Request{FromAccountID: "A", ToAccountID: "A", Amount: smallTransferAmount},
+			wantErr: ErrSameAccount,
 		},
 		{
-			name:       "insufficient funds",
-			req:        &Request{FromAccountID: "A", ToAccountID: "B", Amount: 10001},
-			wantErr:    domain.ErrInsufficientFunds,
-			wantSource: 10000,
-			wantDest:   5000,
+			name:    "insufficient funds",
+			req:     &Request{FromAccountID: "A", ToAccountID: "B", Amount: initialSourceBalance + 1},
+			wantErr: domain.ErrInsufficientFunds,
 		},
 		{
-			name:       "source not found",
-			req:        &Request{FromAccountID: "missing", ToAccountID: "B", Amount: 100},
-			wantErr:    repo.ErrAccountNotFound,
-			wantSource: 10000,
-			wantDest:   5000,
+			name:    "source not found",
+			req:     &Request{FromAccountID: "missing", ToAccountID: "B", Amount: smallTransferAmount},
+			wantErr: domain.ErrAccountNotFound,
 		},
 		{
-			name:       "destination not found",
-			req:        &Request{FromAccountID: "A", ToAccountID: "missing", Amount: 100},
-			wantErr:    repo.ErrAccountNotFound,
-			wantSource: 10000,
-			wantDest:   5000,
+			name:    "destination not found",
+			req:     &Request{FromAccountID: "A", ToAccountID: "missing", Amount: smallTransferAmount},
+			wantErr: domain.ErrAccountNotFound,
 		},
 		{
 			name:         "source frozen",
-			req:          &Request{FromAccountID: "A", ToAccountID: "B", Amount: 3000},
+			req:          &Request{FromAccountID: "A", ToAccountID: "B", Amount: transferAmount},
 			sourceStatus: domain.StatusFrozen,
 			wantErr:      domain.ErrAccountNotActive,
-			wantSource:   10000,
-			wantDest:     5000,
 		},
 		{
 			name:       "destination frozen after withdrawal",
-			req:        &Request{FromAccountID: "A", ToAccountID: "B", Amount: 3000},
+			req:        &Request{FromAccountID: "A", ToAccountID: "B", Amount: transferAmount},
 			destStatus: domain.StatusFrozen,
 			wantErr:    domain.ErrAccountNotActive,
-			wantSource: 7000,
-			wantDest:   5000,
 		},
 		{
 			name:          "canceled context",
-			req:           &Request{FromAccountID: "A", ToAccountID: "B", Amount: 3000},
+			req:           &Request{FromAccountID: "A", ToAccountID: "B", Amount: transferAmount},
 			cancelContext: true,
 			wantErr:       context.Canceled,
-			wantSource:    10000,
-			wantDest:      5000,
 		},
 	}
 
@@ -133,8 +112,8 @@ func TestInteractor_Execute(t *testing.T) {
 			}
 
 			// Each case gets fresh accounts and a real in-memory repository.
-			source := domain.NewAccount("A", 10000, sourceStatus)
-			dest := domain.NewAccount("B", 5000, destStatus)
+			source := domain.NewAccount("A", initialSourceBalance, sourceStatus)
+			dest := domain.NewAccount("B", initialDestBalance, destStatus)
 			repository := repo.NewAccountRepo(map[domain.AccountID]*domain.Account{
 				source.ID(): source,
 				dest.ID():   dest,
@@ -156,20 +135,18 @@ func TestInteractor_Execute(t *testing.T) {
 				t.Fatalf("expected original error %v, got %v", tt.wantErr, err)
 			}
 
-			if source.Balance() != tt.wantSource {
-				t.Errorf("source balance = %d, want %d", source.Balance(), tt.wantSource)
+			// The repository keeps the stored accounts unchanged.
+			if source.Balance() != initialSourceBalance {
+				t.Errorf("stored source balance = %d, want %d", source.Balance(), initialSourceBalance)
 			}
-			if dest.Balance() != tt.wantDest {
-				t.Errorf("destination balance = %d, want %d", dest.Balance(), tt.wantDest)
+			if dest.Balance() != initialDestBalance {
+				t.Errorf("stored destination balance = %d, want %d", dest.Balance(), initialDestBalance)
 			}
-
-			wantSourceDirty := tt.wantSource != 10000
-			wantDestDirty := tt.wantDest != 5000
-			if source.Changes.IsDirty("balance") != wantSourceDirty {
-				t.Errorf("source balance dirty = %v, want %v", source.Changes.IsDirty("balance"), wantSourceDirty)
+			if fields := source.Changes.DirtyFields(); len(fields) != 0 {
+				t.Errorf("stored source dirty fields = %v, want none", fields)
 			}
-			if dest.Changes.IsDirty("balance") != wantDestDirty {
-				t.Errorf("destination balance dirty = %v, want %v", dest.Changes.IsDirty("balance"), wantDestDirty)
+			if fields := dest.Changes.DirtyFields(); len(fields) != 0 {
+				t.Errorf("stored destination dirty fields = %v, want none", fields)
 			}
 
 			if tt.wantErr != nil {
