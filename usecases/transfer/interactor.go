@@ -1,0 +1,69 @@
+package usecases
+
+import (
+	"context"
+	"errors"
+
+	"github.com/cobbifantom/transfer-money/contracts"
+	"github.com/cobbifantom/transfer-money/domain"
+)
+
+var (
+	ErrInvalidRequest = errors.New("invalid request")
+)
+
+type TransferRequest struct {
+	FromAccountID domain.AccountID
+	ToAccountID   domain.AccountID
+	Amount        int64
+}
+
+type Interactor struct {
+	repo contracts.AccountRepository
+}
+
+func NewInteractor(repo contracts.AccountRepository) *Interactor {
+	return &Interactor{repo: repo}
+}
+
+func (uc *Interactor) Execute(ctx context.Context, req *TransferRequest) (*contracts.Plan, error) {
+	// 1. Validate request
+	switch {
+	case req == nil:
+		return nil, ErrInvalidRequest
+	case req.Amount <= 0:
+		return nil, domain.ErrInvalidAmount
+	case req.FromAccountID == "" || req.ToAccountID == "":
+		return nil, ErrInvalidRequest
+	case req.FromAccountID == req.ToAccountID:
+		return nil, ErrInvalidRequest
+	}
+
+	// 2. Retrieve both accounts
+	source, err := uc.repo.Retrieve(ctx, req.FromAccountID)
+	if err != nil {
+		return nil, err
+	}
+	dest, err := uc.repo.Retrieve(ctx, req.ToAccountID)
+	if err != nil {
+		return nil, err
+	}
+
+	// 3. Call domain methods (Withdraw from source, Deposit to dest)
+	if err := source.Withdraw(req.Amount); err != nil {
+		return nil, err
+	}
+	if err := dest.Deposit(req.Amount); err != nil {
+		return nil, err
+	}
+
+	// 4. Get mutations FROM repository
+	mutation1 := uc.repo.UpdateMut(source)
+	mutation2 := uc.repo.UpdateMut(dest)
+
+	// 5. Return plan (do NOT apply)
+	plan := contracts.NewPlan()
+	plan.Add(mutation1)
+	plan.Add(mutation2)
+	return plan, nil
+}
