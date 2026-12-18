@@ -48,9 +48,9 @@ func (r *AccountRepo) Retrieve(ctx context.Context, id domain.AccountID) (*domai
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	val, ok := r.accounts[id]
+	acc, ok := r.accounts[id]
 	if !ok {
 		return nil, ErrAccountNotFound
 	}
-	return val, nil
+	return domain.NewAccount(acc.ID(), acc.Balance(), acc.Status()), nil
 }
