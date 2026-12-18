@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"math"
 )
 
 type AccountID string
@@ -11,6 +12,7 @@ var (
 	ErrInvalidAmount     = errors.New("invalid amount")
 	ErrInsufficientFunds = errors.New("insufficient funds")
 	ErrAccountNotActive  = errors.New("account not active")
+	ErrBalanceOverflow   = errors.New("account balance overflow")
 )
 
 const (
@@ -68,6 +70,8 @@ func (a *Account) Deposit(amount int64) error {
 		return ErrInvalidAmount
 	case a.status != StatusActive:
 		return ErrAccountNotActive
+	case a.balance > math.MaxInt64-amount:
+		return ErrBalanceOverflow
 	}
 	a.balance += amount
 	a.Changes.MarkDirty("balance")
