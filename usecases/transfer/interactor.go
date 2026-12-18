@@ -1,3 +1,4 @@
+// Package transfer prepares money transfers between accounts.
 package transfer
 
 import (
@@ -14,20 +15,25 @@ var (
 	ErrEmptyAccount   = errors.New("empty account")
 )
 
+// Request contains the account IDs and the amount to transfer.
 type Request struct {
 	FromAccountID domain.AccountID
 	ToAccountID   domain.AccountID
 	Amount        int64
 }
 
+// Interactor prepares a transfer using an account repository.
 type Interactor struct {
 	repo contracts.AccountRepository
 }
 
+// NewInteractor creates a transfer usecase with the given repository.
 func NewInteractor(repo contracts.AccountRepository) *Interactor {
 	return &Interactor{repo: repo}
 }
 
+// Execute validates a transfer and returns its mutation plan.
+// The service layer applies the plan later.
 func (uc *Interactor) Execute(ctx context.Context, req *Request) (*contracts.Plan, error) {
 	// 1. Validate request
 	switch {
