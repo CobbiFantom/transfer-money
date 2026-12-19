@@ -23,18 +23,18 @@ Service → Usecase → Domain → Repository (returns mutations) → Committer 
 
 ```go
 type AccountRepository interface {
-Retrieve(ctx context.Context, id AccountID) (*Account, error)
-UpdateMut(account *Account) *Mutation  // Returns mutation, doesn't apply
+    Retrieve(ctx context.Context, id AccountID) (*Account, error)
+    UpdateMut(account *Account) *Mutation  // Returns mutation, doesn't apply
 }
 
 type Mutation struct {
-Table   string
-ID      string
-Updates map[string]interface{}
+    Table   string
+    ID      string
+    Updates map[string]interface{}
 }
 
 type Plan struct {
-mutations []*Mutation
+    mutations []*Mutation
 }
 
 func NewPlan() *Plan { return &Plan{} }
@@ -45,10 +45,10 @@ func (p *Plan) Add(m *Mutation) { if m != nil { p.mutations = append(p.mutations
 
 ```go
 type Account struct {
-id      AccountID
-balance int64  // cents
-status  AccountStatus
-Changes ChangeTracker
+    id      AccountID
+    balance int64  // cents
+    status  AccountStatus
+    Changes ChangeTracker
 }
 
 func (a *Account) Withdraw(amount int64) error  // You implement
@@ -61,17 +61,17 @@ Implement the usecase:
 
 ```go
 type TransferRequest struct {
-FromAccountID AccountID
-ToAccountID   AccountID
-Amount        int64
+    FromAccountID AccountID
+    ToAccountID   AccountID
+    Amount        int64
 }
 
 func (uc *Interactor) Execute(ctx context.Context, req *TransferRequest) (*Plan, error) {
-// 1. Validate request
-// 2. Retrieve both accounts
-// 3. Call domain methods (Withdraw from source, Deposit to dest)
-// 4. Get mutations FROM repository
-// 5. Return plan (do NOT apply)
+    // 1. Validate request
+    // 2. Retrieve both accounts
+    // 3. Call domain methods (Withdraw from source, Deposit to dest)
+    // 4. Get mutations FROM repository
+    // 5. Return plan (do NOT apply)
 }
 ```
 
@@ -79,8 +79,8 @@ And the repository method:
 
 ```go
 func (r *AccountRepo) UpdateMut(account *Account) *Mutation {
-// Only include dirty fields
-// Return nil if nothing changed
+    // Only include dirty fields
+    // Return nil if nothing changed
 }
 ```
 
@@ -92,16 +92,16 @@ This usecase has multiple bugs. List ALL of them in `REVIEW.md`:
 
 ```go
 func (uc *Interactor) Execute(ctx context.Context, req *TransferRequest) error {
-source, _ := uc.repo.Retrieve(ctx, req.FromAccountID)
-dest, _ := uc.repo.Retrieve(ctx, req.ToAccountID)
+    source, _ := uc.repo.Retrieve(ctx, req.FromAccountID)
+    dest, _ := uc.repo.Retrieve(ctx, req.ToAccountID)
 
-source.balance -= req.Amount
-dest.balance += req.Amount
+    source.balance -= req.Amount
+    dest.balance += req.Amount
 
-mutation1 := &Mutation{
-Table:   "accounts",
-ID:      string(source.id),
-Updates: map[string]interface{}{"balance": source.balance},
+    mutation1 := &Mutation{
+        Table:   "accounts",
+        ID:      string(source.id),
+        Updates: map[string]interface{}{"balance": source.balance},
     }
 
     mutation2 := &Mutation{
@@ -141,8 +141,8 @@ func (r *AccountRepo) UpdateMut(account *Account) *Mutation {
         Updates: map[string]interface{}{
             "balance": account.Balance(),
             "status":  account.Status(),  // Always include all fields
-},
-}
+        },
+    }
 }
 ```
 
